@@ -45,6 +45,49 @@ module CTU
     assign carry = r_carry;
 endmodule
 
+module Timer
+#(
+    parameter WIDTH
+)
+(
+    input clk, rstn, gate,
+    input [WIDTH-1:0] load,
+    output done
+);
+    reg [WIDTH-1:0] r_load;
+    reg r_done;
+
+    always @(posedge clk or negedge rstn)
+    begin
+        if (!rstn)
+        begin
+            r_load <= 0;
+            r_done <= 1'b0;
+        end
+        else
+        begin
+            if (gate)
+                if (r_load == 0)
+                begin
+                    r_done <= 1'b1;
+                    r_load <= load;
+                end
+                else
+                begin
+                    r_load <= r_load - 1;
+                    r_done <= 1'b0;
+                end
+            else
+            begin
+                r_done <= 1'b0;
+                r_load <= load;
+            end
+        end
+    end
+
+    assign done = r_done;
+endmodule
+
 /** 分频器
 * clk: 输入时钟信号
 * rstn: 复位信号，低电平有效
