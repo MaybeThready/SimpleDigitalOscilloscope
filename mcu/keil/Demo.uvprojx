@@ -414,6 +414,16 @@
               <FileType>5</FileType>
               <FilePath>..\ui_config.h</FilePath>
             </File>
+            <File>
+              <FileName>tjc.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\tjc.c</FilePath>
+            </File>
+            <File>
+              <FileName>tjc.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\tjc.h</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>

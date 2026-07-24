@@ -9,16 +9,23 @@
 /**
  * Import the modules used in this configuration.
  */
+const ADC12   = scripting.addModule("/ti/driverlib/ADC12", {}, false);
+const ADC121  = ADC12.addInstance();
+const DAC12   = scripting.addModule("/ti/driverlib/DAC12");
 const GPIO    = scripting.addModule("/ti/driverlib/GPIO", {}, false);
 const GPIO1   = GPIO.addInstance();
 const GPIO2   = GPIO.addInstance();
 const GPIO3   = GPIO.addInstance();
+const GPIO4   = GPIO.addInstance();
+const GPIO5   = GPIO.addInstance();
+const GPIO6   = GPIO.addInstance();
 const SPI     = scripting.addModule("/ti/driverlib/SPI", {}, false);
 const SPI1    = SPI.addInstance();
 const SYSCTL  = scripting.addModule("/ti/driverlib/SYSCTL");
 const SYSTICK = scripting.addModule("/ti/driverlib/SYSTICK");
 const UART    = scripting.addModule("/ti/driverlib/UART", {}, false);
 const UART1   = UART.addInstance();
+const UART2   = UART.addInstance();
 
 /**
  * Write custom configuration values to the imported modules.
@@ -35,6 +42,9 @@ divider7.divideValue = 2;
 const divider9       = system.clockTree["UDIV"];
 divider9.divideValue = 2;
 
+const gate8  = system.clockTree["MFPCLKGATE"];
+gate8.enable = true;
+
 const multiplier2         = system.clockTree["PLL_QDIV"];
 multiplier2.multiplyValue = 10;
 
@@ -44,6 +54,30 @@ mux8.inputSelect = "HSCLKMUX_SYSPLL2X";
 const pinFunction4     = system.clockTree["HFXT"];
 pinFunction4.enable    = true;
 pinFunction4.inputFreq = 40;
+
+ADC121.$name                             = "SAMPLER";
+ADC121.subChanID                         = 1;
+ADC121.configureDMA                      = true;
+ADC121.trigSrc                           = "DL_ADC12_TRIG_SRC_EVENT";
+ADC121.enabledDMATriggers                = ["DL_ADC12_DMA_MEM0_RESULT_LOADED"];
+ADC121.sampCnt                           = 1;
+ADC121.repeatMode                        = true;
+ADC121.peripheral.$assign                = "ADC0";
+ADC121.peripheral.adcPin0.$assign        = "PA27";
+ADC121.adcPin0Config.hideOutputInversion = scripting.forceWrite(false);
+ADC121.adcPin0Config.$name               = "ti_driverlib_gpio_GPIOPinGeneric4";
+ADC121.DMA_CHANNEL.$name                 = "DMA_CH0";
+ADC121.DMA_CHANNEL.addressMode           = "f2b";
+ADC121.DMA_CHANNEL.configureTransferSize = true;
+ADC121.DMA_CHANNEL.transferSize          = 200;
+
+const Board = scripting.addModule("/ti/driverlib/Board", {}, false);
+
+DAC12.dacOutputPinEn     = true;
+DAC12.dacOutput12        = 2047;
+DAC12.dacAmplifier       = "ON";
+DAC12.peripheral.$assign = "DAC0";
+DAC12.OutPinConfig.$name = "ti_driverlib_gpio_GPIOPinGeneric7";
 
 GPIO1.$name                          = "LED";
 GPIO1.associatedPins.create(8);
@@ -71,8 +105,6 @@ GPIO1.associatedPins[6].pin.$assign  = "PC6";
 GPIO1.associatedPins[7].$name        = "L8";
 GPIO1.associatedPins[7].initialValue = "SET";
 GPIO1.associatedPins[7].pin.$assign  = "PC7";
-
-const Board = scripting.addModule("/ti/driverlib/Board", {}, false);
 
 GPIO2.$name                              = "KEYBOARD";
 GPIO2.associatedPins.create(8);
@@ -117,6 +149,38 @@ GPIO3.associatedPins[2].$name        = "DC";
 GPIO3.associatedPins[2].initialValue = "SET";
 GPIO3.associatedPins[2].pin.$assign  = "PC8";
 
+GPIO4.$name                               = "SAMPLE";
+GPIO4.associatedPins.create(2);
+GPIO4.associatedPins[0].$name             = "SA_RST";
+GPIO4.associatedPins[0].direction         = "INPUT";
+GPIO4.associatedPins[0].internalResistor  = "PULL_UP";
+GPIO4.associatedPins[0].interruptEn       = true;
+GPIO4.associatedPins[0].interruptPriority = "0";
+GPIO4.associatedPins[0].polarity          = "RISE";
+GPIO4.associatedPins[0].ioStructure       = "HS";
+GPIO4.associatedPins[0].pin.$assign       = "PA9";
+GPIO4.associatedPins[1].$name             = "SA_TRIGGER";
+GPIO4.associatedPins[1].direction         = "INPUT";
+GPIO4.associatedPins[1].internalResistor  = "PULL_UP";
+GPIO4.associatedPins[1].pubChanID         = 1;
+GPIO4.associatedPins[1].polarity          = "RISE";
+GPIO4.associatedPins[1].ioStructure       = "HS";
+GPIO4.associatedPins[1].pin.$assign       = "PA12";
+
+GPIO5.$name                         = "HORIZONTAL_MODE";
+GPIO5.associatedPins.create(2);
+GPIO5.associatedPins[0].$name       = "HM0";
+GPIO5.associatedPins[0].pin.$assign = "PC2";
+GPIO5.associatedPins[1].$name       = "HM1";
+GPIO5.associatedPins[1].pin.$assign = "PC3";
+
+GPIO6.$name                         = "VERTICAL_MODE";
+GPIO6.associatedPins.create(2);
+GPIO6.associatedPins[0].$name       = "VM0";
+GPIO6.associatedPins[0].pin.$assign = "PC4";
+GPIO6.associatedPins[1].$name       = "VM1";
+GPIO6.associatedPins[1].pin.$assign = "PC5";
+
 SPI1.$name                      = "SPI_0";
 SPI1.direction                  = "PICO";
 SPI1.targetBitRate              = 10000000;
@@ -150,6 +214,21 @@ UART1.rxPinConfig.onlyInternalResistor = scripting.forceWrite(false);
 UART1.rxPinConfig.passedPeripheralType = scripting.forceWrite("Digital");
 UART1.rxPinConfig.$name                = "ti_driverlib_gpio_GPIOPinGeneric3";
 
+UART2.$name                            = "TJC_UART";
+UART2.targetBaudRate                   = 115200;
+UART2.peripheral.$assign               = "UART1";
+UART2.peripheral.rxPin.$assign         = "PB5";
+UART2.peripheral.txPin.$assign         = "PB4";
+UART2.txPinConfig.direction            = scripting.forceWrite("OUTPUT");
+UART2.txPinConfig.hideOutputInversion  = scripting.forceWrite(false);
+UART2.txPinConfig.onlyInternalResistor = scripting.forceWrite(false);
+UART2.txPinConfig.passedPeripheralType = scripting.forceWrite("Digital");
+UART2.txPinConfig.$name                = "ti_driverlib_gpio_GPIOPinGeneric5";
+UART2.rxPinConfig.hideOutputInversion  = scripting.forceWrite(false);
+UART2.rxPinConfig.onlyInternalResistor = scripting.forceWrite(false);
+UART2.rxPinConfig.passedPeripheralType = scripting.forceWrite("Digital");
+UART2.rxPinConfig.$name                = "ti_driverlib_gpio_GPIOPinGeneric6";
+
 /**
  * Pinmux solution for unlocked pins/peripherals. This ensures that minor changes to the automatic solver in a future
  * version of the tool will not impact the pinmux you originally saw.  These lines can be completely deleted in order to
@@ -158,6 +237,8 @@ UART1.rxPinConfig.$name                = "ti_driverlib_gpio_GPIOPinGeneric3";
 pinFunction4.peripheral.$suggestSolution           = "SYSCTL";
 pinFunction4.peripheral.hfxInPin.$suggestSolution  = "PA5";
 pinFunction4.peripheral.hfxOutPin.$suggestSolution = "PA6";
+ADC121.DMA_CHANNEL.peripheral.$suggestSolution     = "DMA_CH0";
 Board.peripheral.$suggestSolution                  = "DEBUGSS";
 Board.peripheral.swclkPin.$suggestSolution         = "PA20";
 Board.peripheral.swdioPin.$suggestSolution         = "PA19";
+DAC12.peripheral.OutPin.$suggestSolution           = "PA15";

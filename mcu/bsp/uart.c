@@ -8,6 +8,22 @@ void init_uart()
     NVIC_EnableIRQ(DEFAULT_UART_INST_INT_IRQN);
 }
 
+void tjc_send_byte(uint8_t data)
+{
+    DL_UART_transmitDataBlocking(UART_INST, data);
+}
+
+void tjc_send_string(const char* str)
+{
+    while (*str)
+    {
+        tjc_send_byte((uint8_t)*str++);
+    }
+    tjc_send_byte(0xFF);
+    tjc_send_byte(0xFF);
+    tjc_send_byte(0xFF);
+}
+
 void uart_send_byte(uint8_t data, bool blocking)
 {
     if (blocking)
@@ -79,7 +95,7 @@ void DEFAULT_UART_INST_IRQHandler()
             uart_recieve_callback(DL_UART_Main_receiveData(UART_INST));
         }
         break;
-    
+
     default:
         break;
     }

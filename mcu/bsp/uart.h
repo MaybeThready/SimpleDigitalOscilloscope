@@ -22,6 +22,8 @@ typedef void (*UartReceiveCallbackFunc)(uint8_t data);
 // UART接收回调函数指针，用户可以将其设置为一个函数来处理接收到的数据
 extern UartReceiveCallbackFunc uart_recieve_callback;
 
+void tjc_send_byte(uint8_t data);
+void tjc_send_string(const char* str);
 /**
  *@brief 初始化UART模块，配置UART参数并使能接收中断
  * 

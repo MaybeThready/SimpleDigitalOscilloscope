@@ -98,6 +98,22 @@ extern "C" {
 #define DEFAULT_UART_BAUD_RATE                                          (115200)
 #define DEFAULT_UART_IBRD_40_MHZ_115200_BAUD                                (21)
 #define DEFAULT_UART_FBRD_40_MHZ_115200_BAUD                                (45)
+/* Defines for TJC_UART */
+#define TJC_UART_INST                                                      UART1
+#define TJC_UART_INST_FREQUENCY                                         40000000
+#define TJC_UART_INST_IRQHandler                                UART1_IRQHandler
+#define TJC_UART_INST_INT_IRQN                                    UART1_INT_IRQn
+#define GPIO_TJC_UART_RX_PORT                                              GPIOB
+#define GPIO_TJC_UART_TX_PORT                                              GPIOB
+#define GPIO_TJC_UART_RX_PIN                                       DL_GPIO_PIN_5
+#define GPIO_TJC_UART_TX_PIN                                       DL_GPIO_PIN_4
+#define GPIO_TJC_UART_IOMUX_RX                                   (IOMUX_PINCM18)
+#define GPIO_TJC_UART_IOMUX_TX                                   (IOMUX_PINCM17)
+#define GPIO_TJC_UART_IOMUX_RX_FUNC                    IOMUX_PINCM18_PF_UART1_RX
+#define GPIO_TJC_UART_IOMUX_TX_FUNC                    IOMUX_PINCM17_PF_UART1_TX
+#define TJC_UART_BAUD_RATE                                              (115200)
+#define TJC_UART_IBRD_40_MHZ_115200_BAUD                                    (21)
+#define TJC_UART_FBRD_40_MHZ_115200_BAUD                                    (45)
 
 
 
@@ -116,6 +132,25 @@ extern "C" {
 #define GPIO_SPI_0_IOMUX_SCLK                                   (IOMUX_PINCM16)
 #define GPIO_SPI_0_IOMUX_SCLK_FUNC                   IOMUX_PINCM16_PF_SPI0_SCLK
 
+
+
+/* Defines for SAMPLER */
+#define SAMPLER_INST                                                        ADC0
+#define SAMPLER_INST_IRQHandler                                  ADC0_IRQHandler
+#define SAMPLER_INST_INT_IRQN                                    (ADC0_INT_IRQn)
+#define SAMPLER_ADCMEM_0                                      DL_ADC12_MEM_IDX_0
+#define SAMPLER_ADCMEM_0_REF                DL_ADC12_REFERENCE_VOLTAGE_VDDA_VSSA
+#define SAMPLER_INST_SUB_CH                                                  (1)
+#define GPIO_SAMPLER_C0_PORT                                               GPIOA
+#define GPIO_SAMPLER_C0_PIN                                       DL_GPIO_PIN_27
+#define GPIO_SAMPLER_IOMUX_C0                                    (IOMUX_PINCM60)
+#define GPIO_SAMPLER_IOMUX_C0_FUNC                (IOMUX_PINCM60_PF_UNCONNECTED)
+
+
+
+/* Defines for DMA_CH0 */
+#define DMA_CH0_CHAN_ID                                                      (0)
+#define SAMPLER_INST_DMA_TRIGGER                      (DMA_ADC0_EVT_GEN_BD_TRIG)
 
 
 /* Defines for L1: GPIOA.14 with pinCMx 36 on package pin 53 */
@@ -189,8 +224,50 @@ extern "C" {
 #define OLED_DC_PORT                                                     (GPIOC)
 #define OLED_DC_PIN                                              (DL_GPIO_PIN_8)
 #define OLED_DC_IOMUX                                            (IOMUX_PINCM86)
+/* Port definition for Pin Group SAMPLE */
+#define SAMPLE_PORT                                                      (GPIOA)
+
+/* Defines for SA_RST: GPIOA.9 with pinCMx 20 on package pin 28 */
+// pins affected by this interrupt request:["SA_RST"]
+#define SAMPLE_INT_IRQN                                         (GPIOA_INT_IRQn)
+#define SAMPLE_INT_IIDX                         (DL_INTERRUPT_GROUP1_IIDX_GPIOA)
+#define SAMPLE_SA_RST_IIDX                                   (DL_GPIO_IIDX_DIO9)
+#define SAMPLE_SA_RST_PIN                                        (DL_GPIO_PIN_9)
+#define SAMPLE_SA_RST_IOMUX                                      (IOMUX_PINCM20)
+/* Defines for SA_TRIGGER: GPIOA.12 with pinCMx 34 on package pin 51 */
+#define SAMPLE_SA_TRIGGER_PIN                                   (DL_GPIO_PIN_12)
+#define SAMPLE_SA_TRIGGER_IOMUX                                  (IOMUX_PINCM34)
+/* Port definition for Pin Group HORIZONTAL_MODE */
+#define HORIZONTAL_MODE_PORT                                             (GPIOC)
+
+/* Defines for HM0: GPIOC.2 with pinCMx 76 on package pin 65 */
+#define HORIZONTAL_MODE_HM0_PIN                                  (DL_GPIO_PIN_2)
+#define HORIZONTAL_MODE_HM0_IOMUX                                (IOMUX_PINCM76)
+/* Defines for HM1: GPIOC.3 with pinCMx 77 on package pin 66 */
+#define HORIZONTAL_MODE_HM1_PIN                                  (DL_GPIO_PIN_3)
+#define HORIZONTAL_MODE_HM1_IOMUX                                (IOMUX_PINCM77)
+/* Port definition for Pin Group VERTICAL_MODE */
+#define VERTICAL_MODE_PORT                                               (GPIOC)
+
+/* Defines for VM0: GPIOC.4 with pinCMx 78 on package pin 67 */
+#define VERTICAL_MODE_VM0_PIN                                    (DL_GPIO_PIN_4)
+#define VERTICAL_MODE_VM0_IOMUX                                  (IOMUX_PINCM78)
+/* Defines for VM1: GPIOC.5 with pinCMx 79 on package pin 68 */
+#define VERTICAL_MODE_VM1_PIN                                    (DL_GPIO_PIN_5)
+#define VERTICAL_MODE_VM1_IOMUX                                  (IOMUX_PINCM79)
+#define GPIOA_EVENT_PUBLISHER_0_CHANNEL                                      (1)
 
 
+
+
+
+/* Defines for DAC12 */
+#define DAC12_IRQHandler                                         DAC0_IRQHandler
+#define DAC12_INT_IRQN                                           (DAC0_INT_IRQn)
+#define GPIO_DAC12_OUT_PORT                                                GPIOA
+#define GPIO_DAC12_OUT_PIN                                        DL_GPIO_PIN_15
+#define GPIO_DAC12_IOMUX_OUT                                     (IOMUX_PINCM37)
+#define GPIO_DAC12_IOMUX_OUT_FUNC                   IOMUX_PINCM37_PF_UNCONNECTED
 
 
 /* clang-format on */
@@ -200,9 +277,13 @@ void SYSCFG_DL_initPower(void);
 void SYSCFG_DL_GPIO_init(void);
 void SYSCFG_DL_SYSCTL_init(void);
 void SYSCFG_DL_DEFAULT_UART_init(void);
+void SYSCFG_DL_TJC_UART_init(void);
 void SYSCFG_DL_SPI_0_init(void);
+void SYSCFG_DL_SAMPLER_init(void);
+void SYSCFG_DL_DMA_init(void);
 
 void SYSCFG_DL_SYSTICK_init(void);
+void SYSCFG_DL_DAC12_init(void);
 
 bool SYSCFG_DL_saveConfiguration(void);
 bool SYSCFG_DL_restoreConfiguration(void);
