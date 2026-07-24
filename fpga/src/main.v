@@ -15,7 +15,7 @@ module main
         .c1(clk_100M),
         .c2(clk_200M)
     );
-    assign clk_400M = clk_200M;
+    assign clk_400M = clk_50M;
 
     wire first_signal_100ns;
     wire sa_signal_100ns;
@@ -103,7 +103,7 @@ module main
 
     reg ctu_200ns_gate;
     wire ctu_200ns_done;
-    CTU #(500) ctu200ns(
+    CTU #(40) ctu200ns(
         .clk(clk_400M),
         .rstn(ctu_200ns_gate),
         .count(),
@@ -112,7 +112,7 @@ module main
 
     reg ctu_500ns_gate;
     wire ctu_500ns_done;
-    CTU #(500) ctu500ns(
+    CTU #(100) ctu500ns(
         .clk(clk_400M),
         .rstn(ctu_500ns_gate),
         .count(),
@@ -185,7 +185,7 @@ module EquivalentTrigger
     output eq_signal, first_signal
 );
     localparam CLK_T = 1_000_000_000 / (CLK_FREQ / 1_000) ;  // ps
-    localparam EQ_TRIGGER_CNT = 5 * 1000 / CLK_T;
+    localparam EQ_TRIGGER_CNT = 40 * 1000 / CLK_T;
     localparam DELTA_CNT = DELTA_T * 1000 / CLK_T;
     localparam PERIOD_CNT = 200;
     
@@ -296,8 +296,9 @@ module EquivalentTrigger
         end
     end
 
-    assign eq_signal = period_idx == 0 ? (trigger && (stc != ADD && stc != TRIG)) : (stc == TRIG);
-    assign first_signal = period_idx == 0 && trigger;
+    // assign eq_signal = period_idx == 0 ? (trigger && (stc != ADD && stc != TRIG)) : (stc == TRIG);
+    assign eq_signal = stc == TRIG;
+    assign first_signal = period_idx == 0;
 endmodule
 
 module RealtimeTrigger
@@ -310,7 +311,7 @@ module RealtimeTrigger
     output real_signal, first_signal
 );
     localparam CLK_T = 1_000_000_000 / (CLK_FREQ / 1_000) ;  // ps
-    localparam RL_TRIGGER_CNT = 5 * 1000 / CLK_T;
+    localparam RL_TRIGGER_CNT = 40 * 1000 / CLK_T;
     localparam PERIOD_CNT = 200;
 
     wire trigger_sync;

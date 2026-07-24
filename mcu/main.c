@@ -35,6 +35,7 @@ uint32_t dma_buffer[2][200] = { 0 };
 uint32_t adc_result[200] = { 0 };
 float linear_interpolated_data[800] = { 0 };
 bool should_load_once = false;
+float average_adc_result[200] = { 0 };
 
 void tjc_on_adjust_trig_level(uint32_t data)
 {
@@ -225,6 +226,7 @@ void reset_dma()
     DL_DMA_setDestAddr(DMA, DMA_CH0_CHAN_ID, (uint32_t)&dma_buffer[dma_buffer_idx][0]);
     DL_DMA_setTransferSize(DMA, DMA_CH0_CHAN_ID, 200);
     DL_DMA_enableChannel(DMA, DMA_CH0_CHAN_ID);
+    DL_ADC12_enableDMA(SAMPLER_INST);
 }
 
 void exchange_buffer();
@@ -273,22 +275,24 @@ void GROUP1_IRQHandler()
 {
     switch (DL_Interrupt_getPendingGroup(DL_INTERRUPT_GROUP_1))
     {
-    case SAMPLE_SA_RST_IIDX:
-        if (!should_exchange_buffer)
+    case SAMPLE_INT_IIDX:
+        switch (DL_GPIO_getPendingInterrupt(SAMPLE_PORT))
         {
-            should_exchange_buffer = true;
-            dma_buffer_idx = 1 - dma_buffer_idx;
-            reset_dma();
+        case SAMPLE_SA_RST_IIDX:
+            if (!should_exchange_buffer)
+            {
+                should_exchange_buffer = true;
+                dma_buffer_idx = 1 - dma_buffer_idx;
+                reset_dma();
+            }
+            break;
+
+        default:
+            break;
         }
         break;
 
     default:
-        if (!should_exchange_buffer)
-        {
-            should_exchange_buffer = true;
-            dma_buffer_idx = 1 - dma_buffer_idx;
-            reset_dma();
-        }
         break;
     }
 }
@@ -301,36 +305,50 @@ void exchange_buffer()
         return;
     }
 
-    if (single_mode && (!is_wait_for_next_wave || !should_load_once))
+    if (single_mode && !is_wait_for_next_wave && !should_load_once)
     {
         should_exchange_buffer = false;
         return;
     }
 
     is_wait_for_next_wave = false;
-
-    float current = 0.0f;
-    float max_val = 0.0f;
-    float min_val = 1.0f;
+    should_load_once = false;
+    
     for (uint32_t i = 0; i < 200; i++)
     {
         if (!should_load_once)
         {
             adc_result[i] = dma_buffer[1 - dma_buffer_idx][i];
         }
-        current = adc_result[i] / 4095.0f;
-        if (current > max_val)
-        {
-            max_val = adc_result[i] / 4095.0f;
-        }
+    }
 
-        if (current < min_val)
+    uint8_t cnt = 0;
+    float tmp_val;
+    float max_val = 0.0f;
+    float min_val = 1.0f;
+    for (int32_t i = 0; i < 200; i++)
+    {
+        cnt = 0;
+        tmp_val = 0.0f;
+        for (int32_t j = 0; j < 5; j++)
         {
-            min_val = adc_result[i] / 4095.0f;
+            if (i + j - 2 >= 0 && i + j - 2 <= 199)
+            {
+                tmp_val += adc_result[i + j - 2] / 4095.f;
+                cnt++;
+            }
+        }
+        average_adc_result[i] = tmp_val / cnt;
+        if (average_adc_result[i] > max_val)
+        {
+            max_val = average_adc_result[i];
+        }
+        if (average_adc_result[i] < min_val)
+        {
+            min_val = average_adc_result[i];
         }
     }
     float vpp = max_val - min_val;
-    should_load_once = false;
 
     float start, end;
     float trigger_high = current_trig_percent + TRIGGER_RATIO * vpp;
@@ -339,8 +357,8 @@ void exchange_buffer()
     uint32_t period_cnt = 0;
     for (uint32_t i = 0; i < 199; i++)
     {
-        start = (float)adc_result[i] / 4095.0f;
-        end = (float)adc_result[i + 1] / 4095.0f;
+        start = average_adc_result[i];
+        end = average_adc_result[i + 1];
         for (uint32_t j = 0; j < 4; j++)
         {
             linear_interpolated_data[i * 4 + j] = start + (end - start) * j / 4.0f;
@@ -370,7 +388,7 @@ void exchange_buffer()
     }
     for (uint32_t i = 0; i < 4; i++)
     {
-        linear_interpolated_data[796 + i] = adc_result[199] / 4095.0f;
+        linear_interpolated_data[796 + i] = average_adc_result[199];
         if (period_valid_stage == 0)
         {
             if (linear_interpolated_data[796 + i] > trigger_low)
@@ -413,7 +431,7 @@ void exchange_buffer()
         switch (current_horizon_scale)
         {
         case HORIZON_20MS:
-            freq = 1000.0f / period_cnt;
+            freq = 1000.0f / (period_cnt * 0.25f);
             current_num = (uint32_t)freq / 1000 % 10;
             if (current_num != 0)
             {
@@ -438,7 +456,7 @@ void exchange_buffer()
             break;
 
         case HORIZON_2US:
-            freq = 1000.0f / (period_cnt * 0.1);
+            freq = 1000.0f / (period_cnt * 0.025f);
             current_num = (uint32_t)freq / 10000 % 10;
             if (current_num != 0)
             {
@@ -468,7 +486,7 @@ void exchange_buffer()
             break;
 
         case HORIZON_100NS:
-            freq = 1000.0f / (period_cnt * 5);
+            freq = 1000.0f / (period_cnt * 1.25f);
             current_num = (uint32_t)freq / 100 % 10;
             if (current_num != 0)
             {
