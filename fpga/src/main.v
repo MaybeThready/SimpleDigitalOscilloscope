@@ -1,7 +1,7 @@
 module main
 (
     input clk_50M, rstn,
-    input trigger,
+    input trigger_inv,
     input [1:0] mode,  // 0-20ms实时采样，1-2us等效采样，2-100ns等效采样
     output sa_signal,
     output adc_signal,
@@ -15,19 +15,21 @@ module main
         .c1(clk_100M),
         .c2(clk_200M)
     );
-    assign clk_400M = clk_50M;
+    assign clk_400M = clk_200M;
 
     wire first_signal_100ns;
     wire sa_signal_100ns;
     wire trigger_div10;
 
-    // wire trigger_sync;
-    // SignalSync ss(
-    //     .clk(clk_400M),
-    //     .rstn(rstn),
-    //     .signal(trigger),
-    //     .signal_sync(trigger_sync)
-    // );
+    wire trigger_raw = ~trigger_inv;
+    wire trigger;
+
+    SignalSync ss(
+        .clk(clk_400M),
+        .rstn(rstn),
+        .signal(trigger_raw),
+        .signal_sync(trigger)
+    );
 
     DIV #(10) div10(
         .clk(trigger),
@@ -54,7 +56,7 @@ module main
     ) et2(
         .clk(clk_400M),
         .rstn(rstn),
-        .trigger(trigger),
+        .trigger(trigger_div10),
         .eq_signal(sa_signal_2us),
         .first_signal(first_signal_2us)
     );
@@ -188,6 +190,8 @@ module EquivalentTrigger
     localparam EQ_TRIGGER_CNT = 40 * 1000 / CLK_T;
     localparam DELTA_CNT = DELTA_T * 1000 / CLK_T;
     localparam PERIOD_CNT = 200;
+    localparam PERIOD_WIDTH = $clog2(PERIOD_CNT + 1);
+    localparam DELAY_WIDTH = $clog2(PERIOD_CNT * DELTA_CNT + 1);
     
     wire trigger_signal = trigger;
     // SignalSync ss(
@@ -229,14 +233,18 @@ module EquivalentTrigger
         .stc(stc)
     );
 
-    reg [31:0] period_idx;
+    reg [PERIOD_WIDTH-1:0] period_idx;
 	wire delay_done, trig_done;
-    reg [31:0] delay_load;
-    Timer #(32) delay_timer(
+    wire [DELAY_WIDTH-1:0] delay_load;
+    assign delay_load = (
+        (period_idx == 0) || ((DELTA_CNT == 1) &&(period_idx == 1))
+    ) ? {DELAY_WIDTH{1'b0}} : period_idx * DELTA_CNT - 2;
+
+    Timer #(DELAY_WIDTH) delay_timer(
         .clk(clk),
         .rstn(rstn),
         .gate(stc == DELAY),
-        .load((period_idx == 0 || period_idx == 1) ? 0 : period_idx * DELTA_CNT - 2),
+        .load(delay_load),
         .done(delay_done)
     );
 
@@ -244,15 +252,25 @@ module EquivalentTrigger
         .clk(clk),
         .rstn(rstn),
         .gate(stc == TRIG),
-        .load(EQ_TRIGGER_CNT - 1),
+        .load(EQ_TRIGGER_CNT - 2),
         .done(trig_done)
     );
 
     always @(*)
     begin
         case (stc)
-            IDLE: stn = trigger_signal ? (period_idx == PERIOD_CNT ? ADD : DELAY) : IDLE;
-            DELAY: stn = delay_done || period_idx == 1 ? TRIG : DELAY;
+            IDLE:
+            begin
+                if (!trigger_signal) stn = IDLE;
+                else if (period_idx == PERIOD_CNT) stn = ADD;
+                else if (period_idx == 0) stn = TRIG;
+                else stn = DELAY;
+            end
+            DELAY:
+            begin
+                if (delay_done || ((DELTA_CNT == 1) && (period_idx == 1))) stn = TRIG;
+                else stn = DELAY;
+            end
             TRIG: stn = trig_done ? ADD : TRIG;
             ADD: stn = ~trigger_signal ? IDLE : ADD;
             default: stn = IDLE;
@@ -285,7 +303,7 @@ module EquivalentTrigger
 
                 ADD:
                 begin
-                    period_idx <= (stn == IDLE ? (period_idx == PERIOD_CNT ? 0 : period_idx + 1) : period_idx);
+                    period_idx <= (stn == IDLE ? (period_idx == PERIOD_CNT ? 0 : period_idx + 1'b1) : period_idx);
                 end
 
                 default: 
@@ -297,8 +315,16 @@ module EquivalentTrigger
     end
 
     // assign eq_signal = period_idx == 0 ? (trigger && (stc != ADD && stc != TRIG)) : (stc == TRIG);
-    assign eq_signal = stc == TRIG;
-    assign first_signal = period_idx == 0;
+
+    reg r_eq_signal;
+    always @(posedge clk or negedge rstn)
+    begin
+        if (!rstn) r_eq_signal <= 1'b0;
+        else r_eq_signal <= (stn == TRIG);
+    end
+
+    assign eq_signal = r_eq_signal;
+    assign first_signal = r_eq_signal && (period_idx == 0);
 endmodule
 
 module RealtimeTrigger

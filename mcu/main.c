@@ -351,8 +351,8 @@ void exchange_buffer()
     float vpp = max_val - min_val;
 
     float start, end;
-    float trigger_high = current_trig_percent + TRIGGER_RATIO * vpp;
-    float trigger_low = current_trig_percent - TRIGGER_RATIO * vpp;
+    float trigger_high = average_adc_result[0] + TRIGGER_RATIO * vpp;
+    float trigger_low = average_adc_result[0] - TRIGGER_RATIO * vpp;
     uint8_t period_valid_stage = 0;
     uint32_t period_cnt = 0;
     for (uint32_t i = 0; i < 199; i++)
