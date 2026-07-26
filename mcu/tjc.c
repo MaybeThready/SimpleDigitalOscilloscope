@@ -6,9 +6,9 @@ uint8_t tjc_data_parse_idx = 0;
 uint8_t tjc_parse_cmd = 0;
 uint32_t tjc_parse_data = 0;
 
-uint8_t tjc_horizontal_data = 0;
-uint8_t tjc_vertical_data = 0;
-uint32_t tjc_trig_level_data = 0;
+volatile uint8_t tjc_horizontal_data = 0;
+volatile uint8_t tjc_vertical_data = 0;
+volatile uint32_t tjc_trig_level_data = 0;
 
 uint8_t frame_end_cnt = 0;
 
@@ -22,18 +22,18 @@ Uint32Func on_adjust_trig_level = NULL;
 VoidFunc on_should_send_points = NULL;
 VoidFunc on_end_send_points = NULL;
 
-bool horizontal_switch_flag = false;
-bool vertical_switch_flag = false;
-bool save_wave_flag = false;
-bool load_wave_flag = false;
-bool single_trigger_flag = false;
-bool exit_single_mode_flag = false;
-bool adjust_trig_level_flag = false;
-bool should_send_points_flag = false;
-bool end_send_points_flag = false;
+volatile bool horizontal_switch_flag = false;
+volatile bool vertical_switch_flag = false;
+volatile bool save_wave_flag = false;
+volatile bool load_wave_flag = false;
+volatile bool single_trigger_flag = false;
+volatile bool exit_single_mode_flag = false;
+volatile bool adjust_trig_level_flag = false;
+volatile bool should_send_points_flag = false;
+volatile bool end_send_points_flag = false;
 
 bool is_uart_busy = false;
-bool should_send_oneshot_cmd = false;
+volatile bool should_send_oneshot_cmd = false;
 
 void tjc_parse_uart(uint8_t data)
 {
@@ -133,8 +133,14 @@ void tjc_parse_uart(uint8_t data)
                 if (frame_end_cnt >= 3)
                 {
                     frame_end_cnt = 0;
-                    should_send_points_flag = tjc_parse_cmd == 0xFE;
-                    end_send_points_flag = tjc_parse_cmd == 0xFD;
+                    if (tjc_parse_cmd == 0XFE)
+                    {
+                        should_send_points_flag = true;
+                    }
+                    else
+                    {
+                        end_send_points_flag = true;
+                    }
                     tjc_parse_state = TJC_IDLE;
                     return;
                 }

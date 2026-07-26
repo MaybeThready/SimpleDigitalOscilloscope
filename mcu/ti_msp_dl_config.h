@@ -111,9 +111,9 @@ extern "C" {
 #define GPIO_TJC_UART_IOMUX_TX                                   (IOMUX_PINCM17)
 #define GPIO_TJC_UART_IOMUX_RX_FUNC                    IOMUX_PINCM18_PF_UART1_RX
 #define GPIO_TJC_UART_IOMUX_TX_FUNC                    IOMUX_PINCM17_PF_UART1_TX
-#define TJC_UART_BAUD_RATE                                              (115200)
-#define TJC_UART_IBRD_40_MHZ_115200_BAUD                                    (21)
-#define TJC_UART_FBRD_40_MHZ_115200_BAUD                                    (45)
+#define TJC_UART_BAUD_RATE                                                (9600)
+#define TJC_UART_IBRD_40_MHZ_9600_BAUD                                     (260)
+#define TJC_UART_FBRD_40_MHZ_9600_BAUD                                      (27)
 
 
 
@@ -255,6 +255,9 @@ extern "C" {
 /* Defines for VM1: GPIOC.5 with pinCMx 79 on package pin 68 */
 #define VERTICAL_MODE_VM1_PIN                                    (DL_GPIO_PIN_5)
 #define VERTICAL_MODE_VM1_IOMUX                                  (IOMUX_PINCM79)
+/* Defines for VM2: GPIOC.0 with pinCMx 74 on package pin 56 */
+#define VERTICAL_MODE_VM2_PIN                                    (DL_GPIO_PIN_0)
+#define VERTICAL_MODE_VM2_IOMUX                                  (IOMUX_PINCM74)
 #define GPIOA_EVENT_PUBLISHER_0_CHANNEL                                      (1)
 
 

@@ -25,3 +25,4 @@ fpga/output_files
 fpga/simulation
 
 usart/
+*.xlsx

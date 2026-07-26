@@ -64,6 +64,8 @@ ADC121.sampCnt                           = 1;
 ADC121.repeatMode                        = true;
 ADC121.adcMem0trig                       = "DL_ADC12_TRIGGER_MODE_TRIGGER_NEXT";
 ADC121.adcMem0avgen                      = true;
+ADC121.hwNumerator                       = "DL_ADC12_HW_AVG_NUM_ACC_32";
+ADC121.hwDenominator                     = "DL_ADC12_HW_AVG_DEN_DIV_BY_32";
 ADC121.peripheral.$assign                = "ADC0";
 ADC121.peripheral.adcPin0.$assign        = "PA27";
 ADC121.adcPin0Config.hideOutputInversion = scripting.forceWrite(false);
@@ -177,11 +179,13 @@ GPIO5.associatedPins[1].$name       = "HM1";
 GPIO5.associatedPins[1].pin.$assign = "PC3";
 
 GPIO6.$name                         = "VERTICAL_MODE";
-GPIO6.associatedPins.create(2);
+GPIO6.associatedPins.create(3);
 GPIO6.associatedPins[0].$name       = "VM0";
 GPIO6.associatedPins[0].pin.$assign = "PC4";
 GPIO6.associatedPins[1].$name       = "VM1";
 GPIO6.associatedPins[1].pin.$assign = "PC5";
+GPIO6.associatedPins[2].$name       = "VM2";
+GPIO6.associatedPins[2].pin.$assign = "PC0";
 
 SPI1.$name                      = "SPI_0";
 SPI1.direction                  = "PICO";
@@ -217,7 +221,6 @@ UART1.rxPinConfig.passedPeripheralType = scripting.forceWrite("Digital");
 UART1.rxPinConfig.$name                = "ti_driverlib_gpio_GPIOPinGeneric3";
 
 UART2.$name                            = "TJC_UART";
-UART2.targetBaudRate                   = 115200;
 UART2.peripheral.$assign               = "UART1";
 UART2.peripheral.rxPin.$assign         = "PB5";
 UART2.peripheral.txPin.$assign         = "PB4";

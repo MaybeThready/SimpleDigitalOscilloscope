@@ -6,7 +6,8 @@ module main
     output sa_signal,
     output adc_signal,
     output adc_rst_signal,
-    output [1:0] mode_led
+    output [1:0] mode_led,
+    output square_wave
 );
     wire clk_100M, clk_200M, clk_400M;
     pll pll_inst(
@@ -37,13 +38,26 @@ module main
         .clk_div(trigger_div10)
     );
 
+    wire trigger_div20;
+    DIV #(100) div20(
+        .clk(trigger),
+        .rstn(rstn),
+        .clk_div(trigger_div20)
+    );
+
+    DIV #(2000) div2000(
+        .clk(clk_200M),
+        .rstn(rstn),
+        .clk_div(square_wave)
+    );
+
     EquivalentTrigger #(
         .CLK_FREQ(200_000_000),
         .DELTA_T(5)
     ) et1(
         .clk(clk_400M),
         .rstn(rstn),
-        .trigger(trigger_div10),
+        .trigger(trigger_div20),
         .eq_signal(sa_signal_100ns),
         .first_signal(first_signal_100ns)
     );
@@ -187,7 +201,7 @@ module EquivalentTrigger
     output eq_signal, first_signal
 );
     localparam CLK_T = 1_000_000_000 / (CLK_FREQ / 1_000) ;  // ps
-    localparam EQ_TRIGGER_CNT = 40 * 1000 / CLK_T;
+    localparam EQ_TRIGGER_CNT = 30 * 1000 / CLK_T;
     localparam DELTA_CNT = DELTA_T * 1000 / CLK_T;
     localparam PERIOD_CNT = 200;
     localparam PERIOD_WIDTH = $clog2(PERIOD_CNT + 1);

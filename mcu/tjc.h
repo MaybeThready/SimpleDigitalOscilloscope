@@ -32,7 +32,7 @@ extern VoidFunc on_should_send_points;
 extern VoidFunc on_end_send_points;
 
 extern bool is_uart_busy;
-extern bool should_send_oneshot_cmd;
+extern volatile bool should_send_oneshot_cmd;
 
 void tjc_parse_uart(uint8_t data);
 void tjc_update();

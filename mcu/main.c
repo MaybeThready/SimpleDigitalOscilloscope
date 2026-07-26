@@ -9,6 +9,7 @@
 // #include "ui_config.h"
 
 #define TRIGGER_RATIO (0.002f)
+// #define DEBUG
 
 typedef enum
 {
@@ -36,6 +37,9 @@ uint32_t adc_result[200] = { 0 };
 float linear_interpolated_data[800] = { 0 };
 bool should_load_once = false;
 float average_adc_result[200] = { 0 };
+const float kvs[3] = { 1.092423f, 1.139388f, 1.357130f };
+const float bvs[3] = { -0.046212f, -0.069694f, -0.178565f };
+float delta = 0.0f;
 
 void tjc_on_adjust_trig_level(uint32_t data)
 {
@@ -106,7 +110,9 @@ void tjc_on_adjust_trig_level(uint32_t data)
     tjc_send_string("main.t22.aph=127");
     tjc_send_string("main.tm0.en=1");
 
-    DL_DAC12_output12(DAC0, (uint32_t)(current_trig_percent * 4095));
+    float tmp = (current_trig_percent - delta - bvs[current_vertical_scale]) / kvs[current_vertical_scale];
+    tmp = tmp > 1.0f ? 1.0f : (tmp < 0.0f ? 0.0f : tmp);
+    DL_DAC12_output12(DAC0, (uint32_t)(tmp * 4095));
 }
 
 void tjc_on_horizontal_switch(uint8_t data)
@@ -141,18 +147,18 @@ void tjc_on_vertical_switch(uint8_t data)
     {
     case 0x00:
         current_vertical_scale = VERTICAL_1V;
-        DL_GPIO_setPins(VERTICAL_MODE_PORT, VERTICAL_MODE_VM0_PIN | VERTICAL_MODE_VM1_PIN);
+        DL_GPIO_clearPins(VERTICAL_MODE_PORT, VERTICAL_MODE_VM0_PIN | VERTICAL_MODE_VM1_PIN | VERTICAL_MODE_VM2_PIN);
         break;
 
     case 0x01:
         current_vertical_scale = VERTICAL_100MV;
-        DL_GPIO_clearPins(VERTICAL_MODE_PORT, VERTICAL_MODE_VM0_PIN);
-        DL_GPIO_setPins(VERTICAL_MODE_PORT, VERTICAL_MODE_VM1_PIN);
+        DL_GPIO_clearPins(VERTICAL_MODE_PORT, VERTICAL_MODE_VM0_PIN | VERTICAL_MODE_VM1_PIN);
+        DL_GPIO_setPins(VERTICAL_MODE_PORT, VERTICAL_MODE_VM2_PIN);
         break;
 
     case 0x02:
         current_vertical_scale = VERTICAL_2MV;
-        DL_GPIO_clearPins(VERTICAL_MODE_PORT, VERTICAL_MODE_VM0_PIN | VERTICAL_MODE_VM1_PIN);
+        DL_GPIO_setPins(VERTICAL_MODE_PORT, VERTICAL_MODE_VM0_PIN | VERTICAL_MODE_VM1_PIN | VERTICAL_MODE_VM2_PIN);
         break;
 
     default:
@@ -208,9 +214,12 @@ void tjc_on_load_wave()
 
 void tjc_on_should_send_points()
 {
+    float tmp;
     for (uint32_t i = 0; i < 800; i++)
     {
-        tjc_send_byte((uint8_t)(linear_interpolated_data[i] * 254.0f));
+        tmp = kvs[current_vertical_scale] * linear_interpolated_data[i] + bvs[current_vertical_scale];
+        tmp = tmp > 1.0f ? 1.0f : (tmp < 0.0f ? 0.0f : tmp);
+        tjc_send_byte((uint8_t)(tmp * 254.0f));
     }
 
     // tjc_send_byte(0x01);
@@ -257,7 +266,7 @@ int main()
     reset_dma();
 
     DL_GPIO_clearPins(HORIZONTAL_MODE_PORT, HORIZONTAL_MODE_HM0_PIN | HORIZONTAL_MODE_HM1_PIN);
-    DL_GPIO_setPins(VERTICAL_MODE_PORT, VERTICAL_MODE_VM0_PIN | VERTICAL_MODE_VM1_PIN);
+    DL_GPIO_clearPins(VERTICAL_MODE_PORT, VERTICAL_MODE_VM0_PIN | VERTICAL_MODE_VM1_PIN | VERTICAL_MODE_VM2_PIN);
 
     while (1)
     {
@@ -312,7 +321,6 @@ void exchange_buffer()
     }
 
     is_wait_for_next_wave = false;
-    should_load_once = false;
     
     for (uint32_t i = 0; i < 200; i++)
     {
@@ -322,22 +330,35 @@ void exchange_buffer()
         }
     }
 
+    should_load_once = false;
+
     uint8_t cnt = 0;
     float tmp_val;
     float max_val = 0.0f;
     float min_val = 1.0f;
+    bool tmp_flag = false;
     for (int32_t i = 0; i < 200; i++)
     {
         cnt = 0;
         tmp_val = 0.0f;
-        for (int32_t j = 0; j < 5; j++)
+
+        if (tmp_flag)
         {
-            if (i + j - 2 >= 0 && i + j - 2 <= 199)
+            for (int32_t j = 0; j < 3; j++)
             {
-                tmp_val += adc_result[i + j - 2] / 4095.f;
-                cnt++;
+                if (i + j >= 0 && i + j <= 199)
+                {
+                    tmp_val += adc_result[i + j] / 4095.f;
+                    cnt++;
+                }
             }
         }
+        else
+        {
+            tmp_val = adc_result[i] / 4095.f;
+            cnt = 1;
+        }
+
         average_adc_result[i] = tmp_val / cnt;
         if (average_adc_result[i] > max_val)
         {
@@ -348,7 +369,41 @@ void exchange_buffer()
             min_val = average_adc_result[i];
         }
     }
+
     float vpp = max_val - min_val;
+    delta = 0.5f - (max_val + min_val) / 2.0f;
+
+#ifdef DEBUG
+    uint32_t min_val_int = round((min_val + delta) * 100000000);
+    uint32_t max_val_int = round((max_val + delta) * 100000000);
+    char tmp_cmd[40] = { 0 };
+    char num_str[10] = { 0 };
+    strcpy(tmp_cmd, "main.x0.val=");
+    num_str[0] = min_val_int / 100000000 % 10 + '0';
+    num_str[1] = min_val_int / 10000000 % 10 + '0';
+    num_str[2] = min_val_int / 1000000 % 10 + '0';
+    num_str[3] = min_val_int / 100000 % 10 + '0';
+    num_str[4] = min_val_int / 10000 % 10 + '0';
+    num_str[5] = min_val_int / 1000 % 10 + '0';
+    num_str[6] = min_val_int / 100 % 10 + '0';
+    num_str[7] = min_val_int / 10 % 10 + '0';
+    num_str[8] = min_val_int % 10 + '0';
+    strcat(tmp_cmd, num_str);
+    tjc_send_string(tmp_cmd);
+
+    strcpy(tmp_cmd, "main.x1.val=");
+    num_str[0] = max_val_int / 100000000 % 10 + '0';
+    num_str[1] = max_val_int / 10000000 % 10 + '0';
+    num_str[2] = max_val_int / 1000000 % 10 + '0';
+    num_str[3] = max_val_int / 100000 % 10 + '0';
+    num_str[4] = max_val_int / 10000 % 10 + '0';
+    num_str[5] = max_val_int / 1000 % 10 + '0';
+    num_str[6] = max_val_int / 100 % 10 + '0';
+    num_str[7] = max_val_int / 10 % 10 + '0';
+    num_str[8] = max_val_int % 10 + '0';
+    strcat(tmp_cmd, num_str);
+    tjc_send_string(tmp_cmd);
+#endif
 
     float start, end;
     float trigger_high = average_adc_result[0] + TRIGGER_RATIO * vpp;
@@ -361,7 +416,7 @@ void exchange_buffer()
         end = average_adc_result[i + 1];
         for (uint32_t j = 0; j < 4; j++)
         {
-            linear_interpolated_data[i * 4 + j] = start + (end - start) * j / 4.0f;
+            linear_interpolated_data[i * 4 + j] = start + (end - start) * j / 4.0f + delta;
             if (period_valid_stage == 0)
             {
                 if (linear_interpolated_data[i * 4 + j] > trigger_low)
@@ -388,7 +443,7 @@ void exchange_buffer()
     }
     for (uint32_t i = 0; i < 4; i++)
     {
-        linear_interpolated_data[796 + i] = average_adc_result[199];
+        linear_interpolated_data[796 + i] = average_adc_result[199] + delta;
         if (period_valid_stage == 0)
         {
             if (linear_interpolated_data[796 + i] > trigger_low)
@@ -422,6 +477,7 @@ void exchange_buffer()
     float freq;
     uint8_t idx = 0;
     uint32_t current_num;
+    vpp = kvs[current_vertical_scale] * vpp + bvs[current_vertical_scale];
     if (period_valid_stage == 0)
     {
         strcpy(buffer_freq, "---");
@@ -433,17 +489,17 @@ void exchange_buffer()
         case HORIZON_20MS:
             freq = 1000.0f / (period_cnt * 0.25f);
             current_num = (uint32_t)freq / 1000 % 10;
-            if (current_num != 0)
+            if (current_num != 0 || idx != 0)
             {
                 buffer_freq[idx++] = current_num + '0';
             }
             current_num = (uint32_t)freq / 100 % 10;
-            if (current_num != 0)
+            if (current_num != 0 || idx != 0)
             {
                 buffer_freq[idx++] = current_num + '0';
             }
             current_num = (uint32_t)freq / 10 % 10;
-            if (current_num != 0)
+            if (current_num != 0 || idx != 0)
             {
                 buffer_freq[idx++] = current_num + '0';
             }
@@ -458,22 +514,22 @@ void exchange_buffer()
         case HORIZON_2US:
             freq = 1000.0f / (period_cnt * 0.025f);
             current_num = (uint32_t)freq / 10000 % 10;
-            if (current_num != 0)
+            if (current_num != 0 || idx != 0)
             {
                 buffer_freq[idx++] = current_num + '0';
             }
             current_num = (uint32_t)freq / 1000 % 10;
-            if (current_num != 0)
+            if (current_num != 0 || idx != 0)
             {
                 buffer_freq[idx++] = current_num + '0';
             }
             current_num = (uint32_t)freq / 100 % 10;
-            if (current_num != 0)
+            if (current_num != 0 || idx != 0)
             {
                 buffer_freq[idx++] = current_num + '0';
             }
             current_num = (uint32_t)freq / 10 % 10;
-            if (current_num != 0)
+            if (current_num != 0 || idx != 0)
             {
                 buffer_freq[idx++] = current_num + '0';
             }
@@ -488,12 +544,12 @@ void exchange_buffer()
         case HORIZON_100NS:
             freq = 1000.0f / (period_cnt * 1.25f);
             current_num = (uint32_t)freq / 100 % 10;
-            if (current_num != 0)
+            if (current_num != 0 || idx != 0)
             {
                 buffer_freq[idx++] = current_num + '0';
             }
             current_num = (uint32_t)freq / 10 % 10;
-            if (current_num != 0)
+            if (current_num != 0 || idx != 0)
             {
                 buffer_freq[idx++] = current_num + '0';
             }
@@ -530,12 +586,12 @@ void exchange_buffer()
     case VERTICAL_100MV:
         vpp = vpp * 800.0f;
         current_num = (uint32_t)vpp / 100 % 10;
-        if (current_num != 0)
+        if (current_num != 0 || idx != 0)
         {
             buffer_vpp[idx++] = current_num + '0';
         }
         current_num = (uint32_t)vpp / 10 % 10;
-        if (current_num != 0)
+        if (current_num != 0 || idx != 0)
         {
             buffer_vpp[idx++] = current_num + '0';
         }
@@ -550,7 +606,7 @@ void exchange_buffer()
     case VERTICAL_2MV:
         vpp = vpp * 16.0f;
         current_num = (uint32_t)vpp / 10 % 10;
-        if (current_num != 0)
+        if (current_num != 0 || idx != 0)
         {
             buffer_vpp[idx++] = current_num + '0';
         }
